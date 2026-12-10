@@ -450,13 +450,15 @@
               <input type="checkbox" id="ordenAleatorioFotos" />
               Orden aleatorio
             </label>
-            <button type="button" id="btnBulkCarpeta" class="small primary" title="Selecciona cientos de fotos de tu carpeta fotos/ sin ocupar espacio en config.json">+ Importar carpeta fotos/</button>
+            <button type="button" id="btnBulkCarpeta" class="small primary" title="Selecciona cientos de fotos de tu carpeta fotos/ sin ocupar espacio en config.json">+ Importar fotos</button>
+            <button type="button" id="btnBulkSubcarpeta" class="small primary" title="Selecciona una subcarpeta (ej. Erasmus+ Turquía) y usa su nombre como título automático">+ Importar subcarpeta (con título)</button>
             <button type="button" id="btnToggleUrls" class="small">+ Pegar URLs</button>
             <button type="button" id="btnAddFoto" class="small">+ 1 foto</button>
             <button type="button" id="btnVaciarFotos" class="small danger">Vaciar</button>
           </div>
         </div>
         <input type="file" id="inputBulkFotos" multiple accept="image/*" class="hidden-input" />
+        <input type="file" id="inputBulkSubcarpeta" webkitdirectory multiple class="hidden-input" />
         <div id="bulkUrlsBox" class="item-card" style="display: none; margin-bottom: 12px;">
           <label class="field">
             Pega una URL o ruta de imagen por línea (puedes pegar cientos a la vez):
@@ -1186,6 +1188,37 @@
       renderFotos();
       sincronizarLocal(true);
       mostrarToast(`${files.length} fotos añadidas con ruta fotos/...`);
+    };
+
+    document.getElementById("btnBulkSubcarpeta").onclick = () => {
+      document.getElementById("inputBulkSubcarpeta").click();
+    };
+
+    document.getElementById("inputBulkSubcarpeta").onchange = (e) => {
+      const exts = /\.(jpe?g|png|webp|gif|avif|bmp)$/i;
+      const files = Array.from(e.target.files || []).filter((f) => exts.test(f.name));
+      if (files.length === 0) {
+        mostrarToast("No se encontraron imágenes en esa carpeta.");
+        return;
+      }
+      files.sort((a, b) => a.name.localeCompare(b.name, "es", { numeric: true }));
+      let nombreCarpeta = "";
+      files.forEach((file) => {
+        const rel = file.webkitRelativePath || file.name;
+        const partes = rel.split("/");
+        if (!nombreCarpeta && partes.length > 1) nombreCarpeta = partes[0];
+        const rutaCodificada = partes.map((p) => encodeURIComponent(p)).join("/");
+        config.fotos.push({
+          imagen: `fotos/${rutaCodificada}`,
+          titulo: partes.length > 1 ? partes[0] : "",
+          descripcion: "",
+          activa: true
+        });
+      });
+      e.target.value = "";
+      renderFotos();
+      sincronizarLocal(true);
+      mostrarToast(`${files.length} fotos añadidas con título "${nombreCarpeta || "Subcarpeta"}".`);
     };
 
     document.getElementById("btnToggleUrls").onclick = () => {

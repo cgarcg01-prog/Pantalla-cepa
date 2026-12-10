@@ -1,0 +1,1555 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Controlador · Panel Informativo</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --card: #1e293b;
+      --card-alt: #253349;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: rgba(255, 255, 255, 0.1);
+      --blue: #38bdf8;
+      --blue-strong: #0284c7;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --red: #f87171;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.45;
+    }
+
+    /* Barra superior */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #38bdf8, #2563eb);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 18px;
+    }
+
+    .brand h1 { font-size: 1.15rem; font-weight: 700; }
+    .brand p { font-size: 0.82rem; color: var(--muted); }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-pill {
+      font-size: 0.8rem;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(52, 211, 153, 0.15);
+      color: var(--green);
+      border: 1px solid rgba(52, 211, 153, 0.3);
+    }
+
+    .status-pill.dirty {
+      background: rgba(251, 191, 36, 0.15);
+      color: var(--amber);
+      border-color: rgba(251, 191, 36, 0.3);
+    }
+
+    button, .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s, border-color 0.15s, transform 0.05s;
+    }
+
+    button:hover { background: var(--card-alt); border-color: rgba(255,255,255,0.22); }
+    button:active { transform: translateY(1px); }
+
+    button.primary {
+      background: var(--blue-strong);
+      border-color: var(--blue);
+      color: white;
+    }
+    button.primary:hover { background: #0369a1; }
+
+    button.success {
+      background: #059669;
+      border-color: var(--green);
+      color: white;
+    }
+    button.success:hover { background: #047857; }
+
+    button.danger {
+      background: rgba(248, 113, 113, 0.15);
+      border-color: rgba(248, 113, 113, 0.35);
+      color: var(--red);
+    }
+    button.danger:hover { background: rgba(248, 113, 113, 0.28); }
+
+    button.small { padding: 5px 9px; font-size: 0.8rem; }
+
+    /* Layout principal */
+    .layout {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px 24px 48px;
+      display: grid;
+      grid-template-columns: 1.35fr 0.95fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 1080px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    .stack { display: flex; flex-direction: column; gap: 18px; }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .panel-header h2 {
+      font-size: 1.02rem;
+      font-weight: 700;
+      color: var(--blue);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 640px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+
+    label.field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    input[type="text"],
+    input[type="number"],
+    input[type="password"],
+    input[type="url"],
+    textarea,
+    select {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.92rem;
+    }
+
+    input:focus, textarea:focus, select:focus {
+      outline: none;
+      border-color: var(--blue);
+    }
+
+    textarea { resize: vertical; min-height: 60px; }
+
+    /* Tarjetas de elementos (fotos y avisos) */
+    .item-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .item-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .item-card.color-azul { border-left: 5px solid var(--blue); }
+    .item-card.color-verde { border-left: 5px solid var(--green); }
+    .item-card.color-ambar { border-left: 5px solid var(--amber); }
+    .item-card.color-rojo { border-left: 5px solid var(--red); }
+
+    .item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .item-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .foto-row {
+      display: grid;
+      grid-template-columns: 140px 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+
+    @media (max-width: 600px) {
+      .foto-row { grid-template-columns: 1fr; }
+    }
+
+    .thumb-box {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: var(--bg);
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+      font-size: 0.75rem;
+      text-align: center;
+    }
+
+    .thumb-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .checkbox-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.85rem;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    /* Columna derecha: Vista previa y publicación */
+    .sticky-col {
+      position: sticky;
+      top: 82px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .preview-frame-wrap {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #020617;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      position: relative;
+    }
+
+    .preview-frame-wrap iframe {
+      width: 1920px;
+      height: 1080px;
+      border: 0;
+      transform-origin: 0 0;
+      pointer-events: none;
+    }
+
+    .help-text {
+      font-size: 0.82rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .url-box {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #0f172a;
+      border: 1px solid var(--blue);
+      color: var(--text);
+      padding: 10px 16px;
+      border-radius: 10px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+      font-size: 0.9rem;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.2s, transform 0.2s;
+      pointer-events: none;
+      z-index: 50;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    .hidden-input { display: none; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">P</div>
+      <div>
+        <h1>Controlador de Pantalla Remota</h1>
+        <p>Edita avisos, fotos y proyecta en la pantalla del pasillo</p>
+      </div>
+    </div>
+
+    <div class="actions">
+      <span class="status-pill" id="statusPill">Listo</span>
+      <button type="button" id="btnAplicarLocal" class="primary" title="Envía los cambios al instante a index.html si está abierto en este equipo">
+        Proyectar ahora (local)
+      </button>
+      <button type="button" id="btnGuardarJson" class="success" title="Guarda el archivo config.json">
+        Guardar config.json
+      </button>
+      <button type="button" id="btnAbrirPantalla" title="Abre la pantalla en una nueva ventana o monitor">
+        Abrir pantalla ↗
+      </button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- COLUMNA IZQUIERDA: EDITORES -->
+    <div class="stack">
+      <!-- Datos del centro -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2>1. Centro y Tiempos</h2>
+        </div>
+        <div class="grid-2" style="margin-bottom: 12px;">
+          <label class="field">
+            Nombre del centro
+            <input type="text" id="nombreCentro" />
+          </label>
+          <label class="field">
+            Subtítulo
+            <input type="text" id="subtituloCentro" />
+          </label>
+        </div>
+        <div class="grid-3" style="margin-bottom: 12px;">
+          <label class="field">
+            Sigla / Insignia (1-3 letras)
+            <input type="text" id="inicialBadge" maxlength="3" />
+          </label>
+          <label class="field">
+            Segundos por foto
+            <input type="number" id="tiempoFotoSegundos" min="2" max="120" />
+          </label>
+          <label class="field">
+            Auto-recarga (minutos)
+            <input type="number" id="autoRecargaMinutos" min="0" max="120" />
+          </label>
+        </div>
+        <label class="field" style="margin-bottom: 14px;">
+          Cinta inferior (recordatorio continuo)
+          <input type="text" id="cintaInferior" />
+        </label>
+
+        <div class="item-card" style="background: var(--bg);">
+          <div class="item-top">
+            <label class="checkbox-inline">
+              <input type="checkbox" id="horarioActivo" />
+              <strong>Horario de proyección automático</strong> (fuera de horario: pantalla en negro)
+            </label>
+          </div>
+          <div class="grid-2">
+            <label class="field">
+              Hora de encendido
+              <input type="time" id="horarioInicio" />
+            </label>
+            <label class="field">
+              Hora de apagado (pantalla en negro)
+              <input type="time" id="horarioFin" />
+            </label>
+          </div>
+          <div class="actions" id="horarioDias" style="gap: 10px;">
+            <label class="checkbox-inline"><input type="checkbox" data-dia="1" /> Lun</label>
+            <label class="checkbox-inline"><input type="checkbox" data-dia="2" /> Mar</label>
+            <label class="checkbox-inline"><input type="checkbox" data-dia="3" /> Mié</label>
+            <label class="checkbox-inline"><input type="checkbox" data-dia="4" /> Jue</label>
+            <label class="checkbox-inline"><input type="checkbox" data-dia="5" /> Vie</label>
+            <label class="checkbox-inline"><input type="checkbox" data-dia="6" /> Sáb</label>
+            <label class="checkbox-inline"><input type="checkbox" data-dia="0" /> Dom</label>
+          </div>
+        </div>
+      </section>
+
+      <!-- Carrusel de fotos -->
+      <section class="panel">
+        <div class="panel-header" style="flex-wrap: wrap;">
+          <h2>2. Carrusel de Fotos (<span id="totalFotos">0</span>)</h2>
+          <div class="actions">
+            <label class="checkbox-inline" style="margin-right: 6px;">
+              <input type="checkbox" id="ordenAleatorioFotos" />
+              Orden aleatorio
+            </label>
+            <button type="button" id="btnBulkCarpeta" class="small primary" title="Selecciona cientos de fotos de tu carpeta fotos/ sin ocupar espacio en config.json">+ Importar carpeta fotos/</button>
+            <button type="button" id="btnToggleUrls" class="small">+ Pegar URLs</button>
+            <button type="button" id="btnAddFoto" class="small">+ 1 foto</button>
+            <button type="button" id="btnVaciarFotos" class="small danger">Vaciar</button>
+          </div>
+        </div>
+        <input type="file" id="inputBulkFotos" multiple accept="image/*" class="hidden-input" />
+        <div id="bulkUrlsBox" class="item-card" style="display: none; margin-bottom: 12px;">
+          <label class="field">
+            Pega una URL o ruta de imagen por línea (puedes pegar cientos a la vez):
+            <textarea id="txtBulkUrls" rows="4" placeholder="fotos/excursion_01.jpg&#10;fotos/excursion_02.jpg&#10;https://ejemplo.com/foto3.jpg"></textarea>
+          </label>
+          <div class="actions">
+            <button type="button" id="btnConfirmarUrls" class="small primary">Añadir todas al carrusel</button>
+            <button type="button" id="btnCancelarUrls" class="small">Cerrar</button>
+          </div>
+        </div>
+        <p class="help-text" style="margin-bottom: 10px;">
+          Para cientos o miles de fotos, guarda tus imágenes dentro de <code>fotos/</code> y usa <strong>+ Importar carpeta fotos/</strong> (o el servidor local las detectará automáticamente).
+        </p>
+        <div class="url-box" style="margin-bottom: 12px; align-items: center;">
+          <input type="text" id="buscarFoto" placeholder="Buscar foto por nombre o título..." />
+          <button type="button" id="btnPagPrev" class="small">← Ant.</button>
+          <span id="infoPagina" class="help-text" style="white-space: nowrap; padding: 0 6px;">1 / 1</span>
+          <button type="button" id="btnPagNext" class="small">Sig. →</button>
+        </div>
+        <div class="item-list" id="listaFotos"></div>
+      </section>
+
+      <!-- Avisos laterales -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2>3. Avisos y Mensajes</h2>
+          <button type="button" id="btnAddAviso" class="small primary">+ Añadir aviso</button>
+        </div>
+        <div class="item-list" id="listaAvisos"></div>
+      </section>
+
+      <!-- Código QR (OneDrive / subida colaborativa) -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2>4. Código QR para Subir Fotos (OneDrive)</h2>
+          <label class="checkbox-inline">
+            <input type="checkbox" id="qrActivo" />
+            Mostrar en pantalla
+          </label>
+        </div>
+        <p class="help-text" style="margin-bottom: 12px;">
+          Crea una carpeta en OneDrive, pulsa los 3 puntos → <strong>Solicitar archivos</strong> (o compartir para editar) y pega aquí el enlace. Quien escanee el QR desde el pasillo podrá subir sus fotos directo a tu OneDrive.
+        </p>
+        <div class="foto-row" style="grid-template-columns: 110px 1fr;">
+          <div class="thumb-box" style="aspect-ratio: 1/1; background: #fff; padding: 6px;">
+            <img id="qrPreviewCtrl" alt="Vista previa QR" style="display: none; object-fit: contain;" />
+            <span id="qrPlaceholderCtrl" style="color: #64748b; font-size: 0.75rem;">Sin enlace</span>
+          </div>
+          <div class="stack" style="gap: 8px;">
+            <label class="field">
+              Enlace de OneDrive (Solicitar archivos / Carpeta compartida)
+              <input type="url" id="qrUrl" placeholder="https://1drv.ms/... o https://educajcyl-my.sharepoint.com/..." />
+            </label>
+            <div class="grid-2">
+              <label class="field">
+                Título junto al QR
+                <input type="text" id="qrTitulo" />
+              </label>
+              <label class="field">
+                Subtítulo
+                <input type="text" id="qrSubtitulo" />
+              </label>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- COLUMNA DERECHA: VISTA PREVIA Y PUBLICACIÓN REMOTA -->
+    <aside class="sticky-col">
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Vista Previa en Vivo</h2>
+          <button type="button" id="btnRefrescarPreview" class="small">Recargar</button>
+        </div>
+        <div class="preview-frame-wrap" id="previewWrap">
+          <iframe id="previewFrame" src="index.html" title="Vista previa de la pantalla"></iframe>
+        </div>
+        <p class="help-text" style="margin-top: 10px;">
+          Si conectas dos monitores al mismo PC, pulsa <strong>Abrir pantalla ↗</strong>, arrastra esa ventana al monitor del pasillo y pulsa <code>F11</code>. Los cambios se verán al instante.
+        </p>
+      </section>
+
+      <section class="panel" id="panelPcRemoto" style="display: none;">
+        <div class="panel-header">
+          <h2>Control del PC Remoto (Red Privada)</h2>
+          <span class="status-pill" id="estadoPcPill">Conectado</span>
+        </div>
+        <p class="help-text" id="infoPcRemoto" style="margin-bottom: 10px;"></p>
+        <div class="actions" style="margin-bottom: 10px;">
+          <button type="button" id="btnSubirFotosServidor" class="primary">Subir fotos al PC (fotos/)</button>
+          <button type="button" id="btnForzarReload" class="small">Recargar pantalla</button>
+          <button type="button" id="btnReiniciarPc" class="small danger">Reiniciar PC</button>
+          <button type="button" id="btnApagarPc" class="small danger">Apagar PC</button>
+        </div>
+        <input type="file" id="inputSubirServidor" multiple accept="image/*" class="hidden-input" />
+        <p class="help-text" id="progresoSubida" style="display: none; color: var(--blue);"></p>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Control Remoto (GitHub Gist)</h2>
+        </div>
+        <p class="help-text" style="margin-bottom: 10px;">
+          Para actualizar la pantalla del pasillo desde otro ordenador o móvil sin instalar nada en el PC del pasillo, publica tu configuración en un Gist privado/público.
+        </p>
+        <div class="grid-2" style="margin-bottom: 10px;">
+          <label class="field">
+            Gist ID
+            <input type="text" id="gistId" placeholder="Ej: a1b2c3d4e5f6..." />
+          </label>
+          <label class="field">
+            Token de GitHub (solo en este navegador)
+            <input type="password" id="gistToken" placeholder="ghp_... / github_pat_..." />
+          </label>
+        </div>
+        <div class="actions" style="margin-bottom: 10px;">
+          <button type="button" id="btnPublicarGist" class="primary">Publicar en Gist</button>
+          <button type="button" id="btnCargarGist" class="small">Leer desde Gist</button>
+        </div>
+        <div id="gistUrlBox" style="display: none;">
+          <label class="field">
+            URL para abrir en el PC del pasillo:
+            <div class="url-box">
+              <input type="text" id="urlPasillo" readonly />
+              <button type="button" id="btnCopiarUrl" class="small">Copiar</button>
+            </div>
+          </label>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Archivo config.json</h2>
+        </div>
+        <div class="actions">
+          <button type="button" id="btnCargarArchivo" class="small">Cargar config.json</button>
+          <button type="button" id="btnRestaurar" class="small danger">Restaurar ejemplo</button>
+        </div>
+        <input type="file" id="inputCargarJson" accept=".json,application/json" class="hidden-input" />
+      </section>
+    </aside>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = "pantalla_remota_config";
+    const CHANNEL_NAME = "pantalla_remota_channel";
+    const GIST_PREFS_KEY = "pantalla_remota_gist_prefs";
+    const canal = "BroadcastChannel" in window ? new BroadcastChannel(CHANNEL_NAME) : null;
+
+    const DEFAULT_CONFIG = {
+      nombreCentro: "Tu Centro Educativo",
+      subtituloCentro: "Información general · Pasillo principal",
+      inicialBadge: "E",
+      tiempoFotoSegundos: 6,
+      autoRecargaMinutos: 30,
+      comprobacionSegundos: 20,
+      ordenAleatorioFotos: true,
+      horario: {
+        activo: true,
+        horaInicio: "09:00",
+        horaFin: "14:00",
+        dias: [1, 2, 3, 4, 5]
+      },
+      fotos: [
+        {
+          imagen: "",
+          titulo: "Bienvenidos al curso",
+          descripcion: "Actividad escolar y noticias del centro",
+          activa: true
+        },
+        {
+          imagen: "",
+          titulo: "Excursiones y talleres",
+          descripcion: "Consulta los horarios en conserjería",
+          activa: true
+        }
+      ],
+      avisos: [
+        {
+          etiqueta: "Urgente",
+          titulo: "Reunión de familias hoy a las 17:00",
+          texto: "En el salón de actos de la planta baja.",
+          color: "rojo",
+          parpadear: true
+        },
+        {
+          etiqueta: "Biblioteca",
+          titulo: "Préstamo de libros abierto",
+          texto: "Durante los recreos de lunes a viernes.",
+          color: "azul",
+          parpadear: false
+        },
+        {
+          etiqueta: "Comedor",
+          titulo: "Menú semanal disponible",
+          texto: "Publicado en la web del colegio y en secretaría.",
+          color: "verde",
+          parpadear: false
+        }
+      ],
+      cintaInferior: "Recordatorio: mantened el pasillo despejado · Horario de secretaría: de 9:00 a 13:30 · ¡Feliz jornada!",
+      qr: {
+        activo: true,
+        titulo: "¿Tienes fotos del CEPA?",
+        subtitulo: "Escanea el QR y súbelas aquí",
+        url: "https://forms.gle/bZUDBYRH9GeYaKxH9"
+      }
+    };
+
+    let config = structuredClone(DEFAULT_CONFIG);
+    let fileHandle = null;
+
+    function mostrarToast(msg) {
+      const toast = document.getElementById("toast");
+      toast.textContent = msg;
+      toast.classList.add("show");
+      clearTimeout(mostrarToast._t);
+      mostrarToast._t = setTimeout(() => toast.classList.remove("show"), 2600);
+    }
+
+    function marcarEstado(texto, sucio = false) {
+      const pill = document.getElementById("statusPill");
+      pill.textContent = texto;
+      pill.classList.toggle("dirty", sucio);
+    }
+
+    function sincronizarLocal(notificar = false) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+      } catch (e) {
+        mostrarToast("Aviso: las imágenes superan el límite de almacenamiento local.");
+      }
+      if (canal) {
+        canal.postMessage({ tipo: "actualizar", config });
+      }
+      if (notificar) {
+        marcarEstado("Proyectado en local", false);
+        mostrarToast("Cambios enviados a la pantalla local.");
+      } else {
+        marcarEstado("Cambios sin guardar en archivo", true);
+      }
+    }
+
+    // Escalar iframe de vista previa a 1920x1080
+    function ajustarPreview() {
+      const wrap = document.getElementById("previewWrap");
+      const frame = document.getElementById("previewFrame");
+      const escala = wrap.clientWidth / 1920;
+      frame.style.transform = `scale(${escala})`;
+    }
+    window.addEventListener("resize", ajustarPreview);
+    ajustarPreview();
+
+    // Comprimir imagen subida para que quepa bien en JSON
+    function comprimirImagen(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const maxW = 1280;
+            const scale = Math.min(1, maxW / img.width);
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL("image/jpeg", 0.82));
+          };
+          img.onerror = reject;
+          img.src = reader.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // Renderizar campos generales
+    function renderGenerales() {
+      document.getElementById("nombreCentro").value = config.nombreCentro || "";
+      document.getElementById("subtituloCentro").value = config.subtituloCentro || "";
+      document.getElementById("inicialBadge").value = config.inicialBadge || "";
+      document.getElementById("tiempoFotoSegundos").value = config.tiempoFotoSegundos ?? 6;
+      document.getElementById("autoRecargaMinutos").value = config.autoRecargaMinutos ?? 30;
+      document.getElementById("cintaInferior").value = config.cintaInferior || "";
+      document.getElementById("ordenAleatorioFotos").checked = Boolean(config.ordenAleatorioFotos);
+
+      const h = Object.assign({ activo: true, horaInicio: "09:00", horaFin: "14:00", dias: [1, 2, 3, 4, 5] }, config.horario || {});
+      config.horario = h;
+      document.getElementById("horarioActivo").checked = Boolean(h.activo);
+      document.getElementById("horarioInicio").value = h.horaInicio || "09:00";
+      document.getElementById("horarioFin").value = h.horaFin || "14:00";
+      document.querySelectorAll("#horarioDias input[data-dia]").forEach((chk) => {
+        chk.checked = Array.isArray(h.dias) && h.dias.includes(Number(chk.dataset.dia));
+      });
+
+      const qr = Object.assign({ activo: false, titulo: "¿Tienes fotos del CEPA?", subtitulo: "Escanea el QR y súbelas a OneDrive", url: "" }, config.qr || {});
+      config.qr = qr;
+      document.getElementById("qrActivo").checked = Boolean(qr.activo);
+      document.getElementById("qrUrl").value = qr.url || "";
+      document.getElementById("qrTitulo").value = qr.titulo || "";
+      document.getElementById("qrSubtitulo").value = qr.subtitulo || "";
+      actualizarPreviewQr();
+    }
+
+    function actualizarPreviewQr() {
+      const url = (config.qr && config.qr.url ? config.qr.url : "").trim();
+      const img = document.getElementById("qrPreviewCtrl");
+      const ph = document.getElementById("qrPlaceholderCtrl");
+      if (url) {
+        img.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=4&data=${encodeURIComponent(url)}`;
+        img.style.display = "block";
+        ph.style.display = "none";
+      } else {
+        img.style.display = "none";
+        ph.style.display = "block";
+      }
+    }
+
+    // Renderizar fotos (paginado de 20 en 20 para soportar miles de fotos con fluidez)
+    const FOTOS_POR_PAGINA = 20;
+    let paginaFotos = 1;
+    let filtroFotos = "";
+
+    function renderFotos() {
+      const cont = document.getElementById("listaFotos");
+      cont.innerHTML = "";
+      if (!Array.isArray(config.fotos)) config.fotos = [];
+      document.getElementById("totalFotos").textContent = config.fotos.length;
+
+      const q = filtroFotos.trim().toLowerCase();
+      const filtradas = config.fotos
+        .map((foto, idx) => ({ foto, idx }))
+        .filter(({ foto }) => {
+          if (!q) return true;
+          return (
+            (foto.titulo || "").toLowerCase().includes(q) ||
+            (foto.descripcion || "").toLowerCase().includes(q) ||
+            (foto.imagen || "").toLowerCase().includes(q)
+          );
+        });
+
+      const totalPaginas = Math.max(1, Math.ceil(filtradas.length / FOTOS_POR_PAGINA));
+      if (paginaFotos > totalPaginas) paginaFotos = totalPaginas;
+      const inicio = (paginaFotos - 1) * FOTOS_POR_PAGINA;
+      const slice = filtradas.slice(inicio, inicio + FOTOS_POR_PAGINA);
+
+      document.getElementById("infoPagina").textContent = `${paginaFotos} / ${totalPaginas}`;
+      document.getElementById("btnPagPrev").disabled = paginaFotos <= 1;
+      document.getElementById("btnPagNext").disabled = paginaFotos >= totalPaginas;
+
+      slice.forEach(({ foto, idx }) => {
+        const card = document.createElement("div");
+        card.className = "item-card";
+
+        const top = document.createElement("div");
+        top.className = "item-top";
+
+        const chkLabel = document.createElement("label");
+        chkLabel.className = "checkbox-inline";
+        const chk = document.createElement("input");
+        chk.type = "checkbox";
+        chk.checked = foto.activa !== false;
+        chk.onchange = () => { foto.activa = chk.checked; sincronizarLocal(); };
+        chkLabel.appendChild(chk);
+        chkLabel.appendChild(document.createTextNode(`Foto ${idx + 1} (visible)`));
+
+        const ctrls = document.createElement("div");
+        ctrls.className = "item-controls";
+
+        const btnUp = document.createElement("button");
+        btnUp.type = "button";
+        btnUp.className = "small";
+        btnUp.textContent = "↑";
+        btnUp.disabled = idx === 0;
+        btnUp.onclick = () => {
+          [config.fotos[idx - 1], config.fotos[idx]] = [config.fotos[idx], config.fotos[idx - 1]];
+          renderFotos();
+          sincronizarLocal();
+        };
+
+        const btnDown = document.createElement("button");
+        btnDown.type = "button";
+        btnDown.className = "small";
+        btnDown.textContent = "↓";
+        btnDown.disabled = idx === config.fotos.length - 1;
+        btnDown.onclick = () => {
+          [config.fotos[idx + 1], config.fotos[idx]] = [config.fotos[idx], config.fotos[idx + 1]];
+          renderFotos();
+          sincronizarLocal();
+        };
+
+        const btnDel = document.createElement("button");
+        btnDel.type = "button";
+        btnDel.className = "small danger";
+        btnDel.textContent = "Eliminar";
+        btnDel.onclick = () => {
+          config.fotos.splice(idx, 1);
+          renderFotos();
+          sincronizarLocal();
+        };
+
+        ctrls.append(btnUp, btnDown, btnDel);
+        top.append(chkLabel, ctrls);
+
+        const row = document.createElement("div");
+        row.className = "foto-row";
+
+        const thumb = document.createElement("div");
+        thumb.className = "thumb-box";
+        if (foto.imagen) {
+          const img = document.createElement("img");
+          img.loading = "lazy";
+          img.src = foto.imagen;
+          img.alt = foto.titulo || "";
+          thumb.appendChild(img);
+        } else {
+          thumb.textContent = "Sin imagen (usa ejemplo)";
+        }
+
+        const fields = document.createElement("div");
+        fields.className = "stack";
+        fields.style.gap = "8px";
+
+        const lTitulo = document.createElement("label");
+        lTitulo.className = "field";
+        lTitulo.textContent = "Título";
+        const inTitulo = document.createElement("input");
+        inTitulo.type = "text";
+        inTitulo.value = foto.titulo || "";
+        inTitulo.oninput = () => { foto.titulo = inTitulo.value; sincronizarLocal(); };
+        lTitulo.appendChild(inTitulo);
+
+        const lDesc = document.createElement("label");
+        lDesc.className = "field";
+        lDesc.textContent = "Descripción";
+        const inDesc = document.createElement("input");
+        inDesc.type = "text";
+        inDesc.value = foto.descripcion || "";
+        inDesc.oninput = () => { foto.descripcion = inDesc.value; sincronizarLocal(); };
+        lDesc.appendChild(inDesc);
+
+        const lImg = document.createElement("label");
+        lImg.className = "field";
+        lImg.textContent = "URL o ruta de imagen (o sube un archivo)";
+        const imgRow = document.createElement("div");
+        imgRow.className = "url-box";
+        imgRow.style.marginTop = "0";
+        const inImg = document.createElement("input");
+        inImg.type = "text";
+        inImg.placeholder = "https://... o fotos/imagen.jpg";
+        inImg.value = foto.imagen || "";
+        inImg.onchange = () => {
+          foto.imagen = inImg.value.trim();
+          renderFotos();
+          sincronizarLocal();
+        };
+
+        const fileIn = document.createElement("input");
+        fileIn.type = "file";
+        fileIn.accept = "image/*";
+        fileIn.className = "hidden-input";
+        fileIn.onchange = async () => {
+          if (!fileIn.files[0]) return;
+          try {
+            foto.imagen = await comprimirImagen(fileIn.files[0]);
+            renderFotos();
+            sincronizarLocal();
+            mostrarToast("Imagen cargada y optimizada.");
+          } catch (e) {
+            mostrarToast("No se pudo leer la imagen.");
+          }
+        };
+
+        const btnSubir = document.createElement("button");
+        btnSubir.type = "button";
+        btnSubir.className = "small";
+        btnSubir.textContent = "Subir";
+        btnSubir.onclick = () => fileIn.click();
+
+        imgRow.append(inImg, btnSubir, fileIn);
+        lImg.appendChild(imgRow);
+
+        fields.append(lTitulo, lDesc, lImg);
+        row.append(thumb, fields);
+        card.append(top, row);
+        cont.appendChild(card);
+      });
+    }
+
+    // Renderizar avisos
+    function renderAvisos() {
+      const cont = document.getElementById("listaAvisos");
+      cont.innerHTML = "";
+      if (!Array.isArray(config.avisos)) config.avisos = [];
+
+      config.avisos.forEach((aviso, idx) => {
+        const color = ["azul", "verde", "ambar", "rojo"].includes(aviso.color) ? aviso.color : "azul";
+        const card = document.createElement("div");
+        card.className = `item-card color-${color}`;
+
+        const top = document.createElement("div");
+        top.className = "item-top";
+
+        const titleSpan = document.createElement("strong");
+        titleSpan.textContent = `Aviso ${idx + 1}`;
+
+        const ctrls = document.createElement("div");
+        ctrls.className = "item-controls";
+
+        const btnUp = document.createElement("button");
+        btnUp.type = "button";
+        btnUp.className = "small";
+        btnUp.textContent = "↑";
+        btnUp.disabled = idx === 0;
+        btnUp.onclick = () => {
+          [config.avisos[idx - 1], config.avisos[idx]] = [config.avisos[idx], config.avisos[idx - 1]];
+          renderAvisos();
+          sincronizarLocal();
+        };
+
+        const btnDown = document.createElement("button");
+        btnDown.type = "button";
+        btnDown.className = "small";
+        btnDown.textContent = "↓";
+        btnDown.disabled = idx === config.avisos.length - 1;
+        btnDown.onclick = () => {
+          [config.avisos[idx + 1], config.avisos[idx]] = [config.avisos[idx], config.avisos[idx + 1]];
+          renderAvisos();
+          sincronizarLocal();
+        };
+
+        const btnDel = document.createElement("button");
+        btnDel.type = "button";
+        btnDel.className = "small danger";
+        btnDel.textContent = "Eliminar";
+        btnDel.onclick = () => {
+          config.avisos.splice(idx, 1);
+          renderAvisos();
+          sincronizarLocal();
+        };
+
+        ctrls.append(btnUp, btnDown, btnDel);
+        top.append(titleSpan, ctrls);
+
+        const row1 = document.createElement("div");
+        row1.className = "grid-3";
+
+        const lTag = document.createElement("label");
+        lTag.className = "field";
+        lTag.textContent = "Etiqueta";
+        const inTag = document.createElement("input");
+        inTag.type = "text";
+        inTag.value = aviso.etiqueta || "";
+        inTag.oninput = () => { aviso.etiqueta = inTag.value; sincronizarLocal(); };
+        lTag.appendChild(inTag);
+
+        const lColor = document.createElement("label");
+        lColor.className = "field";
+        lColor.textContent = "Color";
+        const selColor = document.createElement("select");
+        [
+          ["azul", "Azul"],
+          ["verde", "Verde"],
+          ["ambar", "Ámbar"],
+          ["rojo", "Rojo (urgente)"]
+        ].forEach(([val, txt]) => {
+          const opt = document.createElement("option");
+          opt.value = val;
+          opt.textContent = txt;
+          if (color === val) opt.selected = true;
+          selColor.appendChild(opt);
+        });
+        selColor.onchange = () => {
+          aviso.color = selColor.value;
+          card.className = `item-card color-${aviso.color}`;
+          sincronizarLocal();
+        };
+        lColor.appendChild(selColor);
+
+        const lParpadeo = document.createElement("label");
+        lParpadeo.className = "checkbox-inline";
+        lParpadeo.style.alignSelf = "end";
+        lParpadeo.style.paddingBottom = "8px";
+        const chkParpadeo = document.createElement("input");
+        chkParpadeo.type = "checkbox";
+        chkParpadeo.checked = Boolean(aviso.parpadear);
+        chkParpadeo.onchange = () => { aviso.parpadear = chkParpadeo.checked; sincronizarLocal(); };
+        lParpadeo.append(chkParpadeo, document.createTextNode("Parpadear"));
+
+        row1.append(lTag, lColor, lParpadeo);
+
+        const lTitulo = document.createElement("label");
+        lTitulo.className = "field";
+        lTitulo.textContent = "Título del aviso";
+        const inTitulo = document.createElement("input");
+        inTitulo.type = "text";
+        inTitulo.value = aviso.titulo || "";
+        inTitulo.oninput = () => { aviso.titulo = inTitulo.value; sincronizarLocal(); };
+        lTitulo.appendChild(inTitulo);
+
+        const lTexto = document.createElement("label");
+        lTexto.className = "field";
+        lTexto.textContent = "Texto / Detalle";
+        const inTexto = document.createElement("textarea");
+        inTexto.value = aviso.texto || "";
+        inTexto.oninput = () => { aviso.texto = inTexto.value; sincronizarLocal(); };
+        lTexto.appendChild(inTexto);
+
+        card.append(top, row1, lTitulo, lTexto);
+        cont.appendChild(card);
+      });
+    }
+
+    function renderTodo() {
+      renderGenerales();
+      renderFotos();
+      renderAvisos();
+    }
+
+    // Eventos campos generales
+    ["nombreCentro", "subtituloCentro", "inicialBadge", "cintaInferior"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", (e) => {
+        config[id] = e.target.value;
+        sincronizarLocal();
+      });
+    });
+
+    ["tiempoFotoSegundos", "autoRecargaMinutos"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", (e) => {
+        config[id] = Math.max(0, Number(e.target.value) || 0);
+        sincronizarLocal();
+      });
+    });
+
+    // Añadir elementos
+    document.getElementById("ordenAleatorioFotos").onchange = (e) => {
+      config.ordenAleatorioFotos = e.target.checked;
+      sincronizarLocal();
+    };
+
+    document.getElementById("horarioActivo").onchange = (e) => {
+      config.horario.activo = e.target.checked;
+      sincronizarLocal();
+    };
+    document.getElementById("horarioInicio").onchange = (e) => {
+      config.horario.horaInicio = e.target.value || "09:00";
+      sincronizarLocal();
+    };
+    document.getElementById("horarioFin").onchange = (e) => {
+      config.horario.horaFin = e.target.value || "14:00";
+      sincronizarLocal();
+    };
+    document.querySelectorAll("#horarioDias input[data-dia]").forEach((chk) => {
+      chk.onchange = () => {
+        const dias = [];
+        document.querySelectorAll("#horarioDias input[data-dia]:checked").forEach((c) => {
+          dias.push(Number(c.dataset.dia));
+        });
+        config.horario.dias = dias;
+        sincronizarLocal();
+      };
+    });
+
+    document.getElementById("qrActivo").onchange = (e) => {
+      config.qr.activo = e.target.checked;
+      sincronizarLocal();
+    };
+    document.getElementById("qrUrl").oninput = (e) => {
+      config.qr.url = e.target.value.trim();
+      actualizarPreviewQr();
+      sincronizarLocal();
+    };
+    document.getElementById("qrTitulo").oninput = (e) => {
+      config.qr.titulo = e.target.value;
+      sincronizarLocal();
+    };
+    document.getElementById("qrSubtitulo").oninput = (e) => {
+      config.qr.subtitulo = e.target.value;
+      sincronizarLocal();
+    };
+
+    document.getElementById("buscarFoto").oninput = (e) => {
+      filtroFotos = e.target.value;
+      paginaFotos = 1;
+      renderFotos();
+    };
+
+    document.getElementById("btnPagPrev").onclick = () => {
+      if (paginaFotos > 1) {
+        paginaFotos--;
+        renderFotos();
+      }
+    };
+
+    document.getElementById("btnPagNext").onclick = () => {
+      paginaFotos++;
+      renderFotos();
+    };
+
+    document.getElementById("btnBulkCarpeta").onclick = () => {
+      document.getElementById("inputBulkFotos").click();
+    };
+
+    document.getElementById("inputBulkFotos").onchange = (e) => {
+      const files = Array.from(e.target.files || []);
+      if (files.length === 0) return;
+      files.sort((a, b) => a.name.localeCompare(b.name, "es", { numeric: true }));
+      files.forEach((file) => {
+        config.fotos.push({
+          imagen: `fotos/${file.name}`,
+          titulo: "",
+          descripcion: "",
+          activa: true
+        });
+      });
+      e.target.value = "";
+      renderFotos();
+      sincronizarLocal(true);
+      mostrarToast(`${files.length} fotos añadidas con ruta fotos/...`);
+    };
+
+    document.getElementById("btnToggleUrls").onclick = () => {
+      const box = document.getElementById("bulkUrlsBox");
+      box.style.display = box.style.display === "none" ? "flex" : "none";
+    };
+
+    document.getElementById("btnCancelarUrls").onclick = () => {
+      document.getElementById("bulkUrlsBox").style.display = "none";
+    };
+
+    document.getElementById("btnConfirmarUrls").onclick = () => {
+      const raw = document.getElementById("txtBulkUrls").value;
+      const lineas = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      if (lineas.length === 0) return;
+      lineas.forEach((url) => {
+        config.fotos.push({ imagen: url, titulo: "", descripcion: "", activa: true });
+      });
+      document.getElementById("txtBulkUrls").value = "";
+      document.getElementById("bulkUrlsBox").style.display = "none";
+      renderFotos();
+      sincronizarLocal(true);
+      mostrarToast(`${lineas.length} fotos añadidas al carrusel.`);
+    };
+
+    document.getElementById("btnVaciarFotos").onclick = () => {
+      if (config.fotos.length === 0) return;
+      if (!confirm(`¿Eliminar las ${config.fotos.length} fotos del carrusel?`)) return;
+      config.fotos = [];
+      renderFotos();
+      sincronizarLocal(true);
+    };
+
+    document.getElementById("btnAddFoto").onclick = () => {
+      config.fotos.push({ imagen: "", titulo: "Nueva foto", descripcion: "", activa: true });
+      renderFotos();
+      sincronizarLocal();
+    };
+
+    document.getElementById("btnAddAviso").onclick = () => {
+      config.avisos.push({
+        etiqueta: "Aviso",
+        titulo: "Nuevo mensaje",
+        texto: "",
+        color: "azul",
+        parpadear: false
+      });
+      renderAvisos();
+      sincronizarLocal();
+    };
+
+    // Botones principales
+    document.getElementById("btnAplicarLocal").onclick = () => sincronizarLocal(true);
+
+    document.getElementById("btnRefrescarPreview").onclick = () => {
+      const frame = document.getElementById("previewFrame");
+      frame.src = "index.html?t=" + Date.now();
+    };
+
+    document.getElementById("btnAbrirPantalla").onclick = () => {
+      const gid = document.getElementById("gistId").value.trim();
+      const url = gid ? `index.html?gist=${encodeURIComponent(gid)}` : "index.html";
+      window.open(url, "pantalla_pasillo", "noopener");
+    };
+
+    // Guardar config.json (Servidor local -> File System Access API -> descarga)
+    document.getElementById("btnGuardarJson").onclick = async () => {
+      const contenido = JSON.stringify(config, null, 2);
+
+      // Si estamos en el servidor local (servidor.py), guarda directamente en el PC
+      if (window.location.protocol.startsWith("http")) {
+        try {
+          const res = await fetch("/api/config", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: contenido
+          });
+          if (res.ok) {
+            marcarEstado("Guardado en el PC", false);
+            mostrarToast("Configuración guardada directamente en el PC. La pantalla se actualizará en segundos.");
+            return;
+          }
+        } catch {}
+      }
+
+      if ("showSaveFilePicker" in window) {
+        try {
+          if (!fileHandle) {
+            fileHandle = await window.showSaveFilePicker({
+              suggestedName: "config.json",
+              types: [{ description: "Archivo JSON", accept: { "application/json": [".json"] } }]
+            });
+          }
+          const writable = await fileHandle.createWritable();
+          await writable.write(contenido);
+          await writable.close();
+          marcarEstado("config.json guardado", false);
+          mostrarToast("Archivo config.json guardado correctamente.");
+          return;
+        } catch (err) {
+          if (err.name === "AbortError") return;
+          fileHandle = null;
+        }
+      }
+
+      const blob = new Blob([contenido], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "config.json";
+      a.click();
+      URL.revokeObjectURL(a.href);
+      marcarEstado("config.json descargado", false);
+      mostrarToast("Descargado config.json. Colócalo en la carpeta del proyecto.");
+    };
+
+    // Cargar archivo config.json manual
+    document.getElementById("btnCargarArchivo").onclick = () => {
+      document.getElementById("inputCargarJson").click();
+    };
+
+    document.getElementById("inputCargarJson").onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          config = Object.assign(structuredClone(DEFAULT_CONFIG), JSON.parse(reader.result));
+          renderTodo();
+          sincronizarLocal(true);
+          mostrarToast("Configuración cargada desde archivo.");
+        } catch (err) {
+          mostrarToast("El archivo JSON no es válido.");
+        }
+      };
+      reader.readAsText(file);
+    };
+
+    document.getElementById("btnRestaurar").onclick = () => {
+      if (!confirm("¿Restaurar los valores de ejemplo?")) return;
+      config = structuredClone(DEFAULT_CONFIG);
+      renderTodo();
+      sincronizarLocal(true);
+    };
+
+    // =========================================================================
+    // CONTROL REMOTO CON GITHUB GIST
+    // =========================================================================
+    function actualizarUrlPasillo() {
+      const gid = document.getElementById("gistId").value.trim();
+      const box = document.getElementById("gistUrlBox");
+      if (!gid) {
+        box.style.display = "none";
+        return;
+      }
+      box.style.display = "block";
+      const base = window.location.href.replace(/controlador\.html.*$/, "index.html");
+      document.getElementById("urlPasillo").value = `${base}?gist=${encodeURIComponent(gid)}`;
+    }
+
+    function guardarPrefsGist() {
+      const gid = document.getElementById("gistId").value.trim();
+      const token = document.getElementById("gistToken").value.trim();
+      localStorage.setItem(GIST_PREFS_KEY, JSON.stringify({ gid, token }));
+      actualizarUrlPasillo();
+    }
+
+    document.getElementById("gistId").addEventListener("input", guardarPrefsGist);
+    document.getElementById("gistToken").addEventListener("input", guardarPrefsGist);
+
+    document.getElementById("btnCopiarUrl").onclick = async () => {
+      const val = document.getElementById("urlPasillo").value;
+      try {
+        await navigator.clipboard.writeText(val);
+        mostrarToast("URL copiada al portapapeles.");
+      } catch {
+        document.getElementById("urlPasillo").select();
+        document.execCommand("copy");
+        mostrarToast("URL copiada.");
+      }
+    };
+
+    document.getElementById("btnPublicarGist").onclick = async () => {
+      let gid = document.getElementById("gistId").value.trim();
+      const token = document.getElementById("gistToken").value.trim();
+      if (!token) {
+        mostrarToast("Introduce tu Token de GitHub con permiso de Gist.");
+        return;
+      }
+
+      const body = {
+        description: "Configuración de Pantalla Remota del Pasillo",
+        public: false,
+        files: {
+          "config.json": {
+            content: JSON.stringify(config, null, 2)
+          }
+        }
+      };
+
+      try {
+        const url = gid
+          ? `https://api.github.com/gists/${encodeURIComponent(gid)}`
+          : "https://api.github.com/gists";
+        const method = gid ? "PATCH" : "POST";
+
+        const res = await fetch(url, {
+          method,
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+            Accept: "application/vnd.github+json"
+          },
+          body: JSON.stringify(body)
+        });
+
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const data = await res.json();
+        if (!gid && data.id) {
+          document.getElementById("gistId").value = data.id;
+          guardarPrefsGist();
+        }
+        marcarEstado("Publicado en Gist", false);
+        mostrarToast("Publicado en la nube. La pantalla se actualizará en segundos.");
+      } catch (err) {
+        mostrarToast(`Error al publicar en Gist: ${err.message}`);
+      }
+    };
+
+    document.getElementById("btnCargarGist").onclick = async () => {
+      const gid = document.getElementById("gistId").value.trim();
+      if (!gid) {
+        mostrarToast("Escribe el Gist ID primero.");
+        return;
+      }
+      try {
+        const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(gid)}?t=${Date.now()}`, {
+          cache: "no-store"
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const archivo = data.files && (data.files["config.json"] || Object.values(data.files)[0]);
+        if (!archivo || !archivo.content) throw new Error("Sin config.json");
+        config = Object.assign(structuredClone(DEFAULT_CONFIG), JSON.parse(archivo.content));
+        renderTodo();
+        sincronizarLocal(true);
+        mostrarToast("Configuración cargada desde el Gist.");
+      } catch (err) {
+        mostrarToast(`Error leyendo Gist: ${err.message}`);
+      }
+    };
+
+    // Carga inicial: intenta config.json -> localStorage -> DEFAULT_CONFIG
+    async function inicializar() {
+      try {
+        const prefs = JSON.parse(localStorage.getItem(GIST_PREFS_KEY) || "{}");
+        if (prefs.gid) document.getElementById("gistId").value = prefs.gid;
+        if (prefs.token) document.getElementById("gistToken").value = prefs.token;
+        actualizarUrlPasillo();
+      } catch {}
+
+      let cargado = false;
+      try {
+        const res = await fetch(`config.json?t=${Date.now()}`, { cache: "no-store" });
+        if (res.ok) {
+          config = Object.assign(structuredClone(DEFAULT_CONFIG), await res.json());
+          cargado = true;
+        }
+      } catch {}
+
+      if (!cargado) {
+        try {
+          const local = localStorage.getItem(STORAGE_KEY);
+          if (local) {
+            config = Object.assign(structuredClone(DEFAULT_CONFIG), JSON.parse(local));
+            cargado = true;
+          }
+        } catch {}
+      }
+
+      renderTodo();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+      marcarEstado("Listo", false);
+      comprobarPcRemoto();
+    }
+
+    // =========================================================================
+    // CONTROL DEL PC REMOTO Y SUBIDA DIRECTA (cuando se usa servidor.py)
+    // =========================================================================
+    async function comprobarPcRemoto() {
+      if (!window.location.protocol.startsWith("http")) return;
+      try {
+        const res = await fetch(`/api/estado?t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) return;
+        const est = await res.json();
+        if (!est.ok) return;
+        document.getElementById("panelPcRemoto").style.display = "block";
+        document.getElementById("infoPcRemoto").textContent =
+          `IP del PC: ${est.ip}:${est.puerto} · Fotos en carpeta fotos/: ${est.fotosDetectadas} · Espacio libre: ${est.espacioLibreGB} GB`;
+      } catch {}
+    }
+
+    async function enviarComandoPc(accion, textoConfirm) {
+      if (textoConfirm && !confirm(textoConfirm)) return;
+      try {
+        const res = await fetch("/api/comando", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ accion })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || "Error");
+        mostrarToast(data.mensaje || "Orden enviada al PC.");
+      } catch (err) {
+        mostrarToast(`Error enviando orden: ${err.message}`);
+      }
+    }
+
+    document.getElementById("btnForzarReload").onclick = () => enviarComandoPc("reload", null);
+    document.getElementById("btnReiniciarPc").onclick = () =>
+      enviarComandoPc("reiniciar_pc", "¿Seguro que quieres reiniciar el PC de la pantalla?");
+    document.getElementById("btnApagarPc").onclick = () =>
+      enviarComandoPc("apagar_pc", "¿Seguro que quieres apagar el PC de la pantalla?");
+
+    document.getElementById("btnSubirFotosServidor").onclick = () => {
+      document.getElementById("inputSubirServidor").click();
+    };
+
+    document.getElementById("inputSubirServidor").onchange = async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (files.length === 0) return;
+      const prog = document.getElementById("progresoSubida");
+      prog.style.display = "block";
+      let okCount = 0;
+
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i];
+        prog.textContent = `Subiendo ${i + 1} / ${files.length}: ${f.name}...`;
+        try {
+          const res = await fetch("/api/subir-foto", {
+            method: "POST",
+            headers: { "X-Filename": encodeURIComponent(f.name) },
+            body: f
+          });
+          const data = await res.json();
+          if (res.ok && data.ok && data.ruta) {
+            okCount++;
+            const existe = config.fotos.some((item) => item.imagen === data.ruta);
+            if (!existe) {
+              config.fotos.push({ imagen: data.ruta, titulo: "", descripcion: "", activa: true });
+            }
+          }
+        } catch {}
+      }
+
+      e.target.value = "";
+      prog.style.display = "none";
+      renderFotos();
+      sincronizarLocal();
+      await comprobarPcRemoto();
+      mostrarToast(`${okCount} fotos subidas al PC. Pulsa "Guardar config.json" si quieres fijar el orden.`);
+    };
+
+    inicializar();
+  </script>
+</body>
+</html>

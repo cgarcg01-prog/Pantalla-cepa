@@ -2,6 +2,7 @@
   "nombreCentro": "CEPA Sierra Pambley",
   "subtituloCentro": "",
   "inicialBadge": "C",
+  "logoUrl": "logo-cepa.png",
   "tiempoFotoSegundos": 10,
   "autoRecargaMinutos": 5,
   "comprobacionSegundos": 20,

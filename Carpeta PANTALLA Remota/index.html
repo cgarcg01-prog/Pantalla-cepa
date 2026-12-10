@@ -62,6 +62,23 @@
       font-weight: 800;
       color: white;
       box-shadow: 0 4px 14px rgba(56, 189, 248, 0.35);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .school-badge.has-logo {
+      width: auto;
+      height: 58px;
+      padding: 4px 12px;
+      background: #ffffff;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+
+    .school-badge img {
+      height: 100%;
+      width: auto;
+      display: block;
+      object-fit: contain;
     }
 
     .school-title h1 {
@@ -434,9 +451,10 @@
     // CONFIGURACIÓN POR DEFECTO (respaldo si no se puede leer config.json)
     // =========================================================================
     const DEFAULT_CONFIG = {
-      nombreCentro: "Tu Centro Educativo",
+      nombreCentro: "CEPA Sierra Pambley",
       subtituloCentro: "Información general · Pasillo principal",
-      inicialBadge: "E",
+      inicialBadge: "C",
+      logoUrl: "logo-cepa.png",
       tiempoFotoSegundos: 6,
       autoRecargaMinutos: 30,
       comprobacionSegundos: 20,
@@ -561,10 +579,27 @@
       if (hash === ultimoHash) return;
       ultimoHash = hash;
 
-      document.getElementById("nombreCentro").textContent = config.nombreCentro || "Centro Educativo";
+      document.getElementById("nombreCentro").textContent = config.nombreCentro || "CEPA Sierra Pambley";
       document.getElementById("subtituloCentro").textContent = config.subtituloCentro || "";
-      document.getElementById("badge").textContent = (config.inicialBadge || "C").slice(0, 3);
       document.getElementById("cintaInferior").textContent = config.cintaInferior || "";
+
+      const badgeEl = document.getElementById("badge");
+      const logoSrc = (config.logoUrl !== undefined ? config.logoUrl : "logo-cepa.png").trim();
+      if (logoSrc) {
+        badgeEl.className = "school-badge has-logo";
+        badgeEl.innerHTML = "";
+        const logoImg = document.createElement("img");
+        logoImg.src = logoSrc;
+        logoImg.alt = config.nombreCentro || "Logo";
+        logoImg.onerror = () => {
+          badgeEl.className = "school-badge";
+          badgeEl.textContent = (config.inicialBadge || "C").slice(0, 3);
+        };
+        badgeEl.appendChild(logoImg);
+      } else {
+        badgeEl.className = "school-badge";
+        badgeEl.textContent = (config.inicialBadge || "C").slice(0, 3);
+      }
 
       // Renderizar avisos de forma segura
       const listaAvisos = document.getElementById("listaAvisos");
@@ -938,10 +973,11 @@
     }
 
     // Arranque inicial y sondeo periódico
+    // (Si usa GitHub Gist, sondea cada 90s para no superar el límite de 60 peticiones/hora de GitHub)
     cargarConfiguracion();
     comprobarEstadoServidor();
     actualizarEstadoHorario();
-    setInterval(cargarConfiguracion, 20000);
+    setInterval(cargarConfiguracion, gistId ? 90000 : 20000);
     setInterval(comprobarEstadoServidor, 8000);
     setInterval(actualizarEstadoHorario, 15000);
   </script>

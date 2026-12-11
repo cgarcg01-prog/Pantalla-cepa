@@ -845,7 +845,22 @@
       }
 
       // 1. Modo Gist de GitHub (?gist=ID)
+      // Usamos gist.githubusercontent.com primero porque NO tiene límite de 60 peticiones/hora por IP
       if (gistId) {
+        try {
+          const rawRes = await fetch(
+            `https://gist.githubusercontent.com/raw/${encodeURIComponent(gistId)}/config.json?t=${Date.now()}`,
+            { cache: "no-store" }
+          );
+          if (rawRes.ok) {
+            const cfgGist = await rawRes.json();
+            aplicarConfiguracion(await combinarFotosLocales(cfgGist));
+            return;
+          }
+        } catch (err) {
+          console.warn("Error leyendo Gist raw:", err);
+        }
+
         try {
           const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(gistId)}?t=${Date.now()}`, {
             cache: "no-store"
@@ -866,7 +881,7 @@
             }
           }
         } catch (err) {
-          console.warn("Error leyendo Gist remoto:", err);
+          console.warn("Error leyendo Gist API:", err);
         }
         // Si ya teníamos una configuración del Gist cargada, no pisarla con config.json
         if (ultimoHash) return;
@@ -1001,12 +1016,11 @@
     }
 
     // Arranque inicial y sondeo periódico
-    // (Si usa GitHub Gist, sondea cada 120s para no superar el límite de 60 peticiones/hora incluso con 2 PCs)
     cargarConfiguracion();
     comprobarEstadoServidor();
     actualizarEstadoHorario();
     if (!esPreview) {
-      setInterval(cargarConfiguracion, gistId ? 120000 : 20000);
+      setInterval(cargarConfiguracion, gistId ? 30000 : 20000);
       setInterval(comprobarEstadoServidor, 8000);
     }
     setInterval(actualizarEstadoHorario, 15000);

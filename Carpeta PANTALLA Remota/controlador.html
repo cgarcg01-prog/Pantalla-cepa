@@ -1416,6 +1416,26 @@
 
     document.getElementById("btnPublicarGist").onclick = () => publicarEnGist();
 
+    async function cargarConfigDesdeGist(gid, token) {
+      if (token) {
+        try {
+          const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(gid)}?t=${Date.now()}`, {
+            cache: "no-store",
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          if (res.ok) {
+            return await leerArchivoGist(await res.json());
+          }
+        } catch {}
+      }
+      const rawRes = await fetch(
+        `https://gist.githubusercontent.com/raw/${encodeURIComponent(gid)}/config.json?t=${Date.now()}`,
+        { cache: "no-store" }
+      );
+      if (!rawRes.ok) throw new Error(`HTTP ${rawRes.status}`);
+      return await rawRes.json();
+    }
+
     document.getElementById("btnCargarGist").onclick = async () => {
       const gid = document.getElementById("gistId").value.trim();
       const token = document.getElementById("gistToken").value.trim();
@@ -1424,14 +1444,7 @@
         return;
       }
       try {
-        const headers = token ? { Authorization: `Bearer ${token}` } : {};
-        const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(gid)}?t=${Date.now()}`, {
-          cache: "no-store",
-          headers
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        const cargadoGist = await leerArchivoGist(data);
+        const cargadoGist = await cargarConfigDesdeGist(gid, token);
         config = Object.assign(structuredClone(DEFAULT_CONFIG), cargadoGist);
         renderTodo();
         sincronizarLocal(true);
@@ -1455,17 +1468,9 @@
 
       if (prefs.gid) {
         try {
-          const headers = prefs.token ? { Authorization: `Bearer ${prefs.token}` } : {};
-          const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(prefs.gid)}?t=${Date.now()}`, {
-            cache: "no-store",
-            headers
-          });
-          if (res.ok) {
-            const data = await res.json();
-            const cargadoGist = await leerArchivoGist(data);
-            config = Object.assign(structuredClone(DEFAULT_CONFIG), cargadoGist);
-            cargado = true;
-          }
+          const cargadoGist = await cargarConfigDesdeGist(prefs.gid, prefs.token);
+          config = Object.assign(structuredClone(DEFAULT_CONFIG), cargadoGist);
+          cargado = true;
         } catch {}
       }
 

@@ -1271,7 +1271,7 @@
     };
 
     // Botones principales
-    document.getElementById("btnPublicarGistTop").onclick = () => document.getElementById("btnPublicarGist").click();
+    document.getElementById("btnPublicarGistTop").onclick = () => publicarEnGist();
 
     document.getElementById("btnRefrescarPreview").onclick = () => {
       const frame = document.getElementById("previewFrame");
@@ -1344,13 +1344,33 @@
       }
     };
 
-    document.getElementById("btnPublicarGist").onclick = async () => {
+    async function leerArchivoGist(data) {
+      const archivo = data.files && (data.files["config.json"] || Object.values(data.files)[0]);
+      if (!archivo) throw new Error("Sin config.json");
+      let texto = archivo.content;
+      if (archivo.truncated && archivo.raw_url) {
+        const rawRes = await fetch(archivo.raw_url, { cache: "no-store" });
+        if (rawRes.ok) texto = await rawRes.text();
+      }
+      if (!texto) throw new Error("Contenido vacío");
+      return JSON.parse(texto);
+    }
+
+    async function publicarEnGist() {
       let gid = document.getElementById("gistId").value.trim();
       const token = document.getElementById("gistToken").value.trim();
       if (!token) {
         mostrarToast("Introduce tu Token de GitHub con permiso de Gist.");
         return;
       }
+
+      // Asegurar últimos valores de horario antes de publicar
+      config.horario = config.horario || {};
+      config.horario.activo = document.getElementById("horarioActivo").checked;
+      config.horario.horaInicio = document.getElementById("horarioInicio").value || "09:00";
+      config.horario.horaFin = document.getElementById("horarioFin").value || "14:00";
+
+      mostrarToast("Publicando en la nube...");
 
       const body = {
         description: "Configuración de Pantalla Remota del Pasillo",
@@ -1386,12 +1406,15 @@
           document.getElementById("gistId").value = data.id;
           guardarPrefsGist();
         }
+        sincronizarLocal(false);
         marcarEstado("Publicado en Gist", false);
         mostrarToast("Publicado en la nube. La pantalla se actualizará en segundos.");
       } catch (err) {
         mostrarToast(`Error al publicar en Gist: ${err.message}`);
       }
-    };
+    }
+
+    document.getElementById("btnPublicarGist").onclick = () => publicarEnGist();
 
     document.getElementById("btnCargarGist").onclick = async () => {
       const gid = document.getElementById("gistId").value.trim();
@@ -1408,9 +1431,8 @@
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
-        const archivo = data.files && (data.files["config.json"] || Object.values(data.files)[0]);
-        if (!archivo || !archivo.content) throw new Error("Sin config.json");
-        config = Object.assign(structuredClone(DEFAULT_CONFIG), JSON.parse(archivo.content));
+        const cargadoGist = await leerArchivoGist(data);
+        config = Object.assign(structuredClone(DEFAULT_CONFIG), cargadoGist);
         renderTodo();
         sincronizarLocal(true);
         mostrarToast("Configuración cargada desde el Gist.");
@@ -1440,11 +1462,9 @@
           });
           if (res.ok) {
             const data = await res.json();
-            const archivo = data.files && (data.files["config.json"] || Object.values(data.files)[0]);
-            if (archivo && archivo.content) {
-              config = Object.assign(structuredClone(DEFAULT_CONFIG), JSON.parse(archivo.content));
-              cargado = true;
-            }
+            const cargadoGist = await leerArchivoGist(data);
+            config = Object.assign(structuredClone(DEFAULT_CONFIG), cargadoGist);
+            cargado = true;
           }
         } catch {}
       }

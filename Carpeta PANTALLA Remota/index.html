@@ -853,9 +853,16 @@
           if (res.ok) {
             const data = await res.json();
             const archivo = data.files && (data.files["config.json"] || Object.values(data.files)[0]);
-            if (archivo && archivo.content) {
-              aplicarConfiguracion(await combinarFotosLocales(JSON.parse(archivo.content)));
-              return;
+            if (archivo) {
+              let textoJson = archivo.content;
+              if (archivo.truncated && archivo.raw_url) {
+                const rawRes = await fetch(archivo.raw_url, { cache: "no-store" });
+                if (rawRes.ok) textoJson = await rawRes.text();
+              }
+              if (textoJson) {
+                aplicarConfiguracion(await combinarFotosLocales(JSON.parse(textoJson)));
+                return;
+              }
             }
           }
         } catch (err) {

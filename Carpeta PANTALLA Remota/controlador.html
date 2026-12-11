@@ -535,7 +535,7 @@
           <button type="button" id="btnRefrescarPreview" class="small">Recargar</button>
         </div>
         <div class="preview-frame-wrap" id="previewWrap">
-          <iframe id="previewFrame" src="index.html" title="Vista previa de la pantalla"></iframe>
+          <iframe id="previewFrame" src="index.html?preview=1" title="Vista previa de la pantalla"></iframe>
         </div>
         <p class="help-text" style="margin-top: 10px;">
           Si conectas dos monitores al mismo PC, pulsa <strong>Abrir pantalla ↗</strong>, arrastra esa ventana al monitor del pasillo y pulsa <code>F11</code>. Los cambios se verán al instante.
@@ -1275,7 +1275,7 @@
 
     document.getElementById("btnRefrescarPreview").onclick = () => {
       const frame = document.getElementById("previewFrame");
-      frame.src = "index.html?t=" + Date.now();
+      frame.src = "index.html?preview=1&t=" + Date.now();
     };
 
     // Cargar archivo config.json manual

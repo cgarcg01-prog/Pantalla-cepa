@@ -810,6 +810,7 @@
     const params = new URLSearchParams(window.location.search);
     const gistId = params.get("gist");
     const fuenteUrl = params.get("fuente");
+    const esPreview = params.get("preview") === "1";
 
     async function combinarFotosLocales(cfg) {
       if (!window.location.protocol.startsWith("http")) return cfg;
@@ -830,6 +831,19 @@
     }
 
     async function cargarConfiguracion() {
+      // En modo vista previa dentro de controlador.html, usar solo localStorage/BroadcastChannel
+      if (esPreview) {
+        try {
+          const guardado = localStorage.getItem(STORAGE_KEY);
+          if (guardado) {
+            aplicarConfiguracion(JSON.parse(guardado));
+            return;
+          }
+        } catch {}
+        if (!ultimoHash) aplicarConfiguracion(DEFAULT_CONFIG);
+        return;
+      }
+
       // 1. Modo Gist de GitHub (?gist=ID)
       if (gistId) {
         try {
@@ -847,6 +861,8 @@
         } catch (err) {
           console.warn("Error leyendo Gist remoto:", err);
         }
+        // Si ya teníamos una configuración del Gist cargada, no pisarla con config.json
+        if (ultimoHash) return;
       }
 
       // 2. Modo URL JSON remota (?fuente=https://...)
@@ -978,12 +994,14 @@
     }
 
     // Arranque inicial y sondeo periódico
-    // (Si usa GitHub Gist, sondea cada 90s para no superar el límite de 60 peticiones/hora de GitHub)
+    // (Si usa GitHub Gist, sondea cada 120s para no superar el límite de 60 peticiones/hora incluso con 2 PCs)
     cargarConfiguracion();
     comprobarEstadoServidor();
     actualizarEstadoHorario();
-    setInterval(cargarConfiguracion, gistId ? 90000 : 20000);
-    setInterval(comprobarEstadoServidor, 8000);
+    if (!esPreview) {
+      setInterval(cargarConfiguracion, gistId ? 120000 : 20000);
+      setInterval(comprobarEstadoServidor, 8000);
+    }
     setInterval(actualizarEstadoHorario, 15000);
   </script>
 </body>

@@ -402,7 +402,7 @@
             <input type="number" id="tiempoFotoSegundos" min="2" max="120" />
           </label>
           <label class="field">
-            Auto-recarga (minutos)
+            Auto-recarga (min, 0 = ahorro datos)
             <input type="number" id="autoRecargaMinutos" min="0" max="120" />
           </label>
         </div>
@@ -617,8 +617,8 @@
       inicialBadge: "C",
       logoUrl: "logo-cepa.png",
       tiempoFotoSegundos: 6,
-      autoRecargaMinutos: 30,
-      comprobacionSegundos: 20,
+      autoRecargaMinutos: 0,
+      comprobacionSegundos: 300,
       ordenAleatorioFotos: true,
       horario: {
         activo: true,
@@ -747,7 +747,7 @@
       document.getElementById("inicialBadge").value = config.inicialBadge || "";
       document.getElementById("logoUrl").value = config.logoUrl !== undefined ? config.logoUrl : "logo-cepa.png";
       document.getElementById("tiempoFotoSegundos").value = config.tiempoFotoSegundos ?? 6;
-      document.getElementById("autoRecargaMinutos").value = config.autoRecargaMinutos ?? 30;
+      document.getElementById("autoRecargaMinutos").value = config.autoRecargaMinutos ?? 0;
       document.getElementById("cintaInferior").value = config.cintaInferior || "";
       document.getElementById("ordenAleatorioFotos").checked = Boolean(config.ordenAleatorioFotos);
 

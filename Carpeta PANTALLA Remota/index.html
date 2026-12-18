@@ -461,8 +461,8 @@
       inicialBadge: "C",
       logoUrl: "logo-cepa.png",
       tiempoFotoSegundos: 6,
-      autoRecargaMinutos: 30,
-      comprobacionSegundos: 20,
+      autoRecargaMinutos: 0,
+      comprobacionSegundos: 300,
       ordenAleatorioFotos: true,
       horario: {
         activo: true,
@@ -561,8 +561,54 @@
     let ultimoHash = "";
     let intervaloCarrusel = null;
     let temporizadorRecarga = null;
+    let intervaloSondeo = null;
+    let ultimoQrUrl = "";
     let slidesActuales = [];
     let indiceSlide = 0;
+
+    // Caché persistente de disco (Cache Storage) para no re-descargar fotos, logo ni QR
+    const cacheObjectUrls = new Map();
+    const CACHE_MEDIA_NAME = "pantalla-cepa-media-v1";
+
+    async function resolverImagenCacheada(url) {
+      if (!url || url.startsWith("data:") || url.startsWith("blob:")) return url;
+      if (cacheObjectUrls.has(url)) return cacheObjectUrls.get(url);
+      if (!("caches" in window)) return url;
+      try {
+        const cache = await caches.open(CACHE_MEDIA_NAME);
+        let res = await cache.match(url);
+        if (!res) {
+          res = await fetch(url);
+          if (!res || !res.ok) return url;
+          await cache.put(url, res.clone());
+        }
+        const blob = await res.blob();
+        const objUrl = URL.createObjectURL(blob);
+        cacheObjectUrls.set(url, objUrl);
+        return objUrl;
+      } catch {
+        return url;
+      }
+    }
+
+    function asignarImagenSlide(bg, img, srcOriginal, fallbackUrl) {
+      if (!srcOriginal || srcOriginal.startsWith("data:") || srcOriginal.startsWith("blob:")) {
+        const finalSrc = srcOriginal || fallbackUrl;
+        if (img.dataset.origSrc !== finalSrc) {
+          img.dataset.origSrc = finalSrc;
+          bg.src = finalSrc;
+          img.src = finalSrc;
+        }
+        return;
+      }
+      if (img.dataset.origSrc === srcOriginal) return;
+      img.dataset.origSrc = srcOriginal;
+      resolverImagenCacheada(srcOriginal).then((resolved) => {
+        if (img.dataset.origSrc !== srcOriginal) return;
+        bg.src = resolved;
+        img.src = resolved;
+      });
+    }
 
     function reiniciarBarra(duracionMs) {
       const progressBar = document.getElementById("progressBar");
@@ -579,7 +625,15 @@
     function aplicarConfiguracion(cfg) {
       const config = Object.assign({}, DEFAULT_CONFIG, cfg || {});
       configActual = config;
-      actualizarEstadoHorario();
+      actualizarEstadoHorario(false);
+
+      // Reprogramar sondeo según configuración (por defecto 300s en Gist, 20s en servidor local)
+      if (!esPreview) {
+        const segsSondeo = Math.max(30, Number(config.comprobacionSegundos) || (gistId ? 300 : 20));
+        if (intervaloSondeo) clearInterval(intervaloSondeo);
+        intervaloSondeo = setInterval(() => cargarConfiguracion(false), segsSondeo * 1000);
+      }
+
       const hash = JSON.stringify(config);
       if (hash === ultimoHash) return;
       ultimoHash = hash;
@@ -594,13 +648,15 @@
         badgeEl.className = "school-badge has-logo";
         badgeEl.innerHTML = "";
         const logoImg = document.createElement("img");
-        logoImg.src = logoSrc;
         logoImg.alt = config.nombreCentro || "Logo";
         logoImg.onerror = () => {
           badgeEl.className = "school-badge";
           badgeEl.textContent = (config.inicialBadge || "C").slice(0, 3);
         };
         badgeEl.appendChild(logoImg);
+        resolverImagenCacheada(logoSrc).then((resolved) => {
+          logoImg.src = resolved;
+        });
       } else {
         badgeEl.className = "school-badge";
         badgeEl.textContent = (config.inicialBadge || "C").slice(0, 3);
@@ -631,15 +687,20 @@
         listaAvisos.appendChild(card);
       });
 
-      // Renderizar tarjeta QR si está activa y tiene URL
+      // Renderizar tarjeta QR si está activa y tiene URL (cacheado para no re-descargar)
       const qrCard = document.getElementById("qrCard");
       const qr = config.qr || {};
       if (qr.activo && qr.url && String(qr.url).trim()) {
         const qrUrl = String(qr.url).trim();
         document.getElementById("qrTitulo").textContent = qr.titulo || "¿Tienes fotos del CEPA?";
         document.getElementById("qrSubtitulo").textContent = qr.subtitulo || "Escanea el QR y súbelas a OneDrive";
-        document.getElementById("qrImg").src =
-          `https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=4&data=${encodeURIComponent(qrUrl)}`;
+        const qrImgUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=4&data=${encodeURIComponent(qrUrl)}`;
+        if (qrImgUrl !== ultimoQrUrl) {
+          ultimoQrUrl = qrImgUrl;
+          resolverImagenCacheada(qrImgUrl).then((resolved) => {
+            document.getElementById("qrImg").src = resolved;
+          });
+        }
         qrCard.style.display = "flex";
       } else {
         qrCard.style.display = "none";
@@ -668,23 +729,22 @@
       function crearElementoSlide(foto, idx) {
         const div = document.createElement("div");
         div.className = "slide";
-        const src = foto.imagen || crearPlaceholderSvg(foto.titulo || `Foto ${idx + 1}`, idx);
+        const fallback = crearPlaceholderSvg(foto.titulo || `Foto ${idx + 1}`, idx);
 
         const bg = document.createElement("img");
         bg.className = "slide-bg";
-        bg.src = src;
         bg.alt = "";
         bg.ariaHidden = "true";
 
         const img = document.createElement("img");
         img.className = "slide-fg";
-        img.src = src;
         img.alt = foto.titulo || "";
         img.onerror = () => {
-          const fallback = crearPlaceholderSvg(foto.titulo || `Foto ${idx + 1}`, idx);
           bg.src = fallback;
           img.src = fallback;
         };
+
+        asignarImagenSlide(bg, img, foto.imagen, fallback);
 
         div.appendChild(bg);
         div.appendChild(img);
@@ -710,17 +770,13 @@
       function rellenarSlide(div, foto, idx) {
         const bg = div.querySelector(".slide-bg");
         const img = div.querySelector(".slide-fg");
-        const srcNuevo = foto.imagen || crearPlaceholderSvg(foto.titulo || `Foto ${idx + 1}`, idx);
-        if (img.src !== srcNuevo) {
-          bg.src = srcNuevo;
-          img.src = srcNuevo;
-        }
+        const fallback = crearPlaceholderSvg(foto.titulo || `Foto ${idx + 1}`, idx);
         img.alt = foto.titulo || "";
         img.onerror = () => {
-          const fallback = crearPlaceholderSvg(foto.titulo || `Foto ${idx + 1}`, idx);
           bg.src = fallback;
           img.src = fallback;
         };
+        asignarImagenSlide(bg, img, foto.imagen, fallback);
 
         let caption = div.querySelector(".slide-caption");
         if (foto.titulo || foto.descripcion) {
@@ -746,11 +802,10 @@
       }
 
       function precargarFoto(idx) {
-        if (fotosMostrar.length === 0) return;
+        if (!enHorarioActual || fotosMostrar.length === 0) return;
         const f = fotosMostrar[idx % fotosMostrar.length];
         if (f && f.imagen) {
-          const pre = new Image();
-          pre.src = f.imagen;
+          resolverImagenCacheada(f.imagen);
         }
       }
 
@@ -779,6 +834,7 @@
         if (fotosMostrar.length > 1) {
           precargarFoto(indiceSlide + 2);
           intervaloCarrusel = setInterval(() => {
+            if (!enHorarioActual) return;
             const siguienteIdx = (indiceSlide + 1) % fotosMostrar.length;
             const otroSlot = 1 - slotActivo;
             rellenarSlide(slidesActuales[otroSlot], fotosMostrar[siguienteIdx], siguienteIdx);
@@ -796,11 +852,13 @@
         }
       }
 
-      // Reprogramar auto-recarga de seguridad
+      // Reprogramar auto-recarga de seguridad (no recargar fuera de horario para ahorrar datos)
       if (temporizadorRecarga) clearTimeout(temporizadorRecarga);
       const minutosRecarga = Number(config.autoRecargaMinutos);
       if (minutosRecarga > 0) {
-        temporizadorRecarga = setTimeout(() => location.reload(), minutosRecarga * 60 * 1000);
+        temporizadorRecarga = setTimeout(() => {
+          if (enHorarioActual) location.reload();
+        }, minutosRecarga * 60 * 1000);
       }
     }
 
@@ -811,9 +869,13 @@
     const gistId = params.get("gist");
     const fuenteUrl = params.get("fuente");
     const esPreview = params.get("preview") === "1";
+    const esServidorLocal =
+      window.location.protocol.startsWith("http") &&
+      (["localhost", "127.0.0.1"].includes(window.location.hostname) ||
+        /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.)/.test(window.location.hostname));
 
     async function combinarFotosLocales(cfg) {
-      if (!window.location.protocol.startsWith("http")) return cfg;
+      if (!esServidorLocal) return cfg;
       try {
         const resFotos = await fetch(`/api/fotos?t=${Date.now()}`, { cache: "no-store" });
         if (resFotos.ok) {
@@ -830,7 +892,10 @@
       return cfg;
     }
 
-    async function cargarConfiguracion() {
+    async function cargarConfiguracion(forzar = false) {
+      // Fuera de horario (pantalla en negro), consumo 0 de red
+      if (!esPreview && !forzar && ultimoHash && !enHorarioActual) return;
+
       // En modo vista previa dentro de controlador.html, usar solo localStorage/BroadcastChannel
       if (esPreview) {
         try {
@@ -983,12 +1048,16 @@
       }
     }
 
-    function actualizarEstadoHorario() {
+    function actualizarEstadoHorario(refrescarAlDespertar = true) {
+      const antes = enHorarioActual;
       enHorarioActual = estaEnHorario(configActual.horario);
       const overlay = document.getElementById("sleepOverlay");
       if (enHorarioActual) {
         overlay.style.display = "none";
         activarWakeLock();
+        if (refrescarAlDespertar && !antes) {
+          cargarConfiguracion(true);
+        }
       } else {
         overlay.style.display = "block";
         liberarWakeLock();
@@ -1002,7 +1071,7 @@
     // Comprobar órdenes remotas del servidor local (reloadToken)
     let reloadTokenInicial = null;
     async function comprobarEstadoServidor() {
-      if (!window.location.protocol.startsWith("http")) return;
+      if (!esServidorLocal) return;
       try {
         const res = await fetch(`/api/estado?t=${Date.now()}`, { cache: "no-store" });
         if (!res.ok) return;
@@ -1016,14 +1085,13 @@
     }
 
     // Arranque inicial y sondeo periódico
-    cargarConfiguracion();
-    comprobarEstadoServidor();
-    actualizarEstadoHorario();
-    if (!esPreview) {
-      setInterval(cargarConfiguracion, gistId ? 30000 : 20000);
+    cargarConfiguracion(true);
+    actualizarEstadoHorario(false);
+    if (esServidorLocal && !esPreview) {
+      comprobarEstadoServidor();
       setInterval(comprobarEstadoServidor, 8000);
     }
-    setInterval(actualizarEstadoHorario, 15000);
+    setInterval(() => actualizarEstadoHorario(true), 15000);
   </script>
 </body>
 </html>
